@@ -1,0 +1,41 @@
+name: Build iOS IPA
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip and fix folder if needed
+        run: |
+          if [ -f M4SMerge.zip ]; then
+            unzip -o M4SMerge.zip
+          fi
+          if [ -d M4SMerge/M4SMerge.xcodeproj ]; then
+            mv M4SMerge/* .
+          fi
+
+      - name: Build unsigned IPA
+        run: |
+          xcodebuild \
+            -project M4SMerge.xcodeproj \
+            -target M4SMerge \
+            -configuration Release \
+            -sdk iphoneos \
+            SYMROOT=build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            clean build
+
+          mkdir -p Payload
+          cp -R build/Release-iphoneos/M4SMerge.app Payload/
+          zip -qr M4SMerge-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: M4SMerge-unsigned-ipa
+          path: M4SMerge-unsigned.ipa
